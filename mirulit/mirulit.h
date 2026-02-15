@@ -16,21 +16,17 @@
 #include <string.h>
 #include <time.h>
 
-#ifdef MIRULIT_ENABLE_SDL_IMAGE
 #include <SDL3_image/SDL_image.h>
-#endif
 
-#ifdef MIRULIT_ENABLE_SDL_TTF
 #include <SDL3_ttf/SDL_ttf.h>
-#endif
 
 // ==================== ВЕРСИЯ И НАСТРОЙКИ ====================
 #define MIRULIT_VERSION "1.0.0"
-#define MIRULIT_MAX_ENTITIES 1024
+#define MIRULIT_MAX_ENTITIES 100000
 #define MIRULIT_MAX_KEYS 512
-#define MIRULIT_MAX_BUTTONS 8
-#define MIRULIT_MAX_PARTICLES 1000
-#define MIRULIT_DEFAULT_FPS 60
+#define MIRULIT_MAX_BUTTONS 100000
+#define MIRULIT_MAX_PARTICLES 100000
+#define MIRULIT_DEFAULT_FPS 6000000000000
 
 // ==================== ЦВЕТА (RGBA) ====================
 #define MIR_COLOR_WHITE      (MIR_Color){255, 255, 255, 255}
@@ -60,5 +56,6 @@ typedef struct MIR_Entity MIR_Entity;
 #include <mirulit_input.h>
 #include <mirulit_particles.h>
 #include <mirulit_collision.h>
+#include <mirulit_textinput.h>
 
 #endif // MIRULIT_H

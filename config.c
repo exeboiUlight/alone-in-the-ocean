@@ -1,5 +1,8 @@
 #include <mirulit.h>
 #include "src/scripts/Island.h"
+#include "src/scripts/background_ocean.h"
+#include "src/scripts/prefubs/generator.h"
+#include <mir++.h>
 
 MIR_Entity* player = NULL;
 
@@ -8,14 +11,10 @@ void UpdatePlayer(MIR_Entity* entity, float delta) {
     MIR_Vec2 movement = {0, 0};
     
     // Собираем ввод
-    if (MIR_IsKeyDown(SDLK_W))
-        movement.y -= 1.0f;
-    if (MIR_IsKeyDown(SDLK_S))
-        movement.y += 1.0f;
-    if (MIR_IsKeyDown(SDLK_A))
-        movement.x -= 1.0f;
-    if (MIR_IsKeyDown(SDLK_D))
-        movement.x += 1.0f;
+    if (MIR_IsKeyDown(SDLK_W)) movement.y -= 1.0f;
+    if (MIR_IsKeyDown(SDLK_S)) movement.y += 1.0f;
+    if (MIR_IsKeyDown(SDLK_A)) movement.x -= 1.0f;
+    if (MIR_IsKeyDown(SDLK_D)) movement.x += 1.0f;
     
     // Нормализуем диагональное движение
     if (movement.x != 0 && movement.y != 0) {
@@ -26,36 +25,39 @@ void UpdatePlayer(MIR_Entity* entity, float delta) {
     movement.x *= speed * delta;
     movement.y *= speed * delta;
     
-    // Двигаемся сначала по X, потом по Y для лучшего скольжения
-    // Пробуем движение по X
+    // Сохраняем старую позицию
+    MIR_Vec2 old_pos = entity->transform.position;
+    MIR_Vec2 new_pos = old_pos;
+    
+    // Двигаем по X
     if (movement.x != 0) {
-        MIR_Vec2 new_position = entity->transform.position;
-        new_position.x += movement.x;
+        new_pos.x += movement.x;
         
         MIR_Rect new_rect = {
-            new_position.x - PLAYER_SIZE/2,
-            entity->transform.position.y - PLAYER_SIZE/2,
+            new_pos.x - PLAYER_SIZE/2,
+            old_pos.y - PLAYER_SIZE/2,
             PLAYER_SIZE, PLAYER_SIZE
         };
         
         if (!CheckCollisionWithAnyWall(new_rect, entity)) {
-            entity->transform.position.x = new_position.x;
+            entity->transform.position.x = new_pos.x;
+        } else {
+            new_pos.x = old_pos.x; // Откатываем X
         }
     }
     
-    // Пробуем движение по Y
+    // Двигаем по Y
     if (movement.y != 0) {
-        MIR_Vec2 new_position = entity->transform.position;
-        new_position.y += movement.y;
+        new_pos.y += movement.y;
         
         MIR_Rect new_rect = {
             entity->transform.position.x - PLAYER_SIZE/2,
-            new_position.y - PLAYER_SIZE/2,
+            new_pos.y - PLAYER_SIZE/2,
             PLAYER_SIZE, PLAYER_SIZE
         };
         
         if (!CheckCollisionWithAnyWall(new_rect, entity)) {
-            entity->transform.position.y = new_position.y;
+            entity->transform.position.y = new_pos.y;
         }
     }
     
@@ -64,40 +66,65 @@ void UpdatePlayer(MIR_Entity* entity, float delta) {
     entity->collider.bounds.y = entity->transform.position.y - PLAYER_SIZE/2;
     
     MIR_SetCameraTarget(entity->transform.position);
+    UpdateOceanOffset(delta);
 }
 
 int main() {
     if (!MIR_Init("Alone in the ocean", 800, 600))
         return 1;
     
+    printf("=== Alone in the ocean ===\n");
+    printf("Generating island with Perlin noise...\n");
+    
+    InitOceanTexture();
+
     CreateMap();
-
+    PrintMap();
+    
+    // Помещаем игрока в центр острова
+    float offset_x = -(MAX_WIDTH_MAP * TILE_SIZE) / 2.0f;
+    float offset_y = -(MAX_HEIGHT_MAP * TILE_SIZE) / 2.0f;
+    float center_x = (MAX_WIDTH_MAP / 2) * TILE_SIZE - TILE_SIZE/2 + offset_x;
+    float center_y = (MAX_HEIGHT_MAP / 2) * TILE_SIZE - TILE_SIZE/2 + offset_y;
+    
+    SDL_Texture* player_texture = MIR_LoadTexture("./engine/textures/player.bmp");
+    
     player = MIR_CreateEntity("player");
-    player->transform.position = (MIR_Vec2){0, 0};
+    player->transform.position = (MIR_Vec2){center_x, center_y};
     player->transform.scale = (MIR_Vec2){PLAYER_SIZE, PLAYER_SIZE};
-    player->sprite.color = MIR_COLOR_GREEN;
+    player->sprite.texture = player_texture;
     player->update = UpdatePlayer;
-
+    
+    // Включаем коллайдер игрока
+    player->collider.enabled = true;
     player->collider.bounds = (MIR_Rect){
         player->transform.position.x - PLAYER_SIZE/2,
         player->transform.position.y - PLAYER_SIZE/2,
         PLAYER_SIZE, PLAYER_SIZE
     };
+    player->collider.on_collision = CollisionOnForOceanInIsland;
+
+    Generator generator;
+    memset(&generator, 0, sizeof(Generator));
+    GeneratorStart(&generator, player);
     
-    MIR_SetTargetFPS(60);
+    // MIR_SetTargetFPS(60);
+    MIR_SetCameraZoom(2.0f);
     
+    MIR_ResolveCollisions();
+
     while (MIR_IsRunning()) {
         MIR_ProcessEvents();
         MIR_BeginFrame();
         
+        RenderInfiniteOcean();
+
         MIR_UpdateEntities();
         MIR_UpdateParticles();
         
         MIR_DrawEntities();
         MIR_DrawParticles();
-
-        MIR_ResolveCollisions();
-
+        
         MIR_EndFrame();
     }
     

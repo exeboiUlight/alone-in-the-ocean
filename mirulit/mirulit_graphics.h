@@ -216,18 +216,6 @@ static void MIR_DrawEntity(MIR_Entity* entity) {
 static void MIR_DrawEntities(void) {
     if (!_mir_initialized || !_mir) return;
     
-    // Сортировка по z-index
-    for (int i = 0; i < _mir->entity_count - 1; i++) {
-        for (int j = 0; j < _mir->entity_count - i - 1; j++) {
-            if (_mir->entities[j]->sprite.z_index > 
-                _mir->entities[j + 1]->sprite.z_index) {
-                MIR_Entity* temp = _mir->entities[j];
-                _mir->entities[j] = _mir->entities[j + 1];
-                _mir->entities[j + 1] = temp;
-            }
-        }
-    }
-    
     // Отрисовка
     for (int i = 0; i < _mir->entity_count; i++) {
         MIR_DrawEntity(_mir->entities[i]);
